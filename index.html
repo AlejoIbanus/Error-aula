@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Error en juego</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --azul: #1F3A8C; --azul-claro: #E8EDF7; --azul-medio: #3B5FBF;
+    --verde: #1D6A3A; --verde-claro: #E6F4ED;
+    --rojo: #A32D2D; --rojo-claro: #FCEBEB;
+    --gris: #5F5E5A; --gris-claro: #F1EFE8; --gris-borde: #D3D1C7;
+    --blanco: #ffffff; --texto: #1a1a1a; --texto-sec: #555; --radio: 10px; --radio-lg: 14px;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; font-size: 15px; color: var(--texto); background: #F5F5F0; min-height: 100vh; }
+  .screen { display: none; }
+  .screen.active { display: flex; flex-direction: column; min-height: 100vh; }
+  .header { background: var(--azul); color: white; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .header h1 { font-size: 17px; font-weight: 600; }
+  .header .sub { font-size: 12px; opacity: 0.7; margin-top: 2px; }
+  .header-badge { background: rgba(255,255,255,0.18); color: white; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 20px; }
+  .body { flex: 1; padding: 20px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: var(--blanco); border: 1px solid var(--gris-borde); border-radius: var(--radio-lg); padding: 16px; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--texto-sec); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+  input[type=text], textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--gris-borde); border-radius: var(--radio); font-size: 15px; font-family: inherit; color: var(--texto); background: var(--blanco); outline: none; transition: border-color 0.15s; }
+  input[type=text]:focus, textarea:focus { border-color: var(--azul-medio); }
+  textarea { resize: none; }
+  .btn { display: block; width: 100%; padding: 12px; border-radius: var(--radio); font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; border: none; text-align: center; transition: opacity 0.15s, transform 0.1s; }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--azul); color: white; }
+  .btn-primary:hover { background: var(--azul-medio); }
+  .btn-secondary { background: transparent; color: var(--azul); border: 1.5px solid var(--azul); }
+  .btn-ghost { background: var(--gris-claro); color: var(--gris); font-weight: 500; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn + .btn { margin-top: 8px; }
+  .tabs { display: flex; gap: 6px; background: var(--gris-claro); border-radius: var(--radio); padding: 4px; }
+  .tab { flex: 1; padding: 8px 4px; border-radius: 7px; font-size: 13px; font-weight: 500; border: none; background: transparent; color: var(--texto-sec); cursor: pointer; font-family: inherit; transition: background 0.15s, color 0.15s; }
+  .tab.active { background: var(--blanco); color: var(--azul); font-weight: 600; }
+  .tab-content { display: none; }
+  .tab-content.active { display: flex; flex-direction: column; gap: 14px; }
+  .code-display { text-align: center; font-size: 56px; font-weight: 700; letter-spacing: 10px; color: var(--azul); padding: 12px 0; background: var(--azul-claro); border-radius: var(--radio); margin-bottom: 8px; }
+  .respuesta-item { background: var(--gris-claro); border-radius: var(--radio); padding: 12px 14px; margin-bottom: 8px; border: 1.5px solid transparent; transition: border-color 0.2s; cursor: pointer; }
+  .respuesta-item:hover { border-color: var(--gris-borde); }
+  .respuesta-item.selected { border-color: var(--azul); background: var(--azul-claro); }
+  .respuesta-item.ganadora { border-color: var(--verde); background: var(--verde-claro); }
+  .respuesta-texto { font-size: 15px; color: var(--texto); margin-bottom: 4px; }
+  .respuesta-votos { font-size: 12px; color: var(--texto-sec); display: flex; align-items: center; gap: 6px; }
+  .voto-bar { flex: 1; height: 4px; background: var(--gris-borde); border-radius: 2px; overflow: hidden; }
+  .voto-fill { height: 100%; background: var(--azul-medio); border-radius: 2px; transition: width 0.4s; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+  .badge-azul { background: var(--azul-claro); color: var(--azul); }
+  .badge-verde { background: var(--verde-claro); color: var(--verde); }
+  .badge-gris { background: var(--gris-claro); color: var(--gris); }
+  .estado-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--texto-sec); margin-bottom: 4px; }
+  .espera-icon { width: 64px; height: 64px; border-radius: 50%; background: var(--azul-claro); display: flex; align-items: center; justify-content: center; font-size: 28px; margin: 0 auto 14px; }
+  .ganador-banner { background: var(--verde-claro); border: 2px solid var(--verde); border-radius: var(--radio-lg); padding: 20px; text-align: center; }
+  .ganador-banner .titulo { font-size: 13px; color: var(--verde); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+  .ganador-banner .nombre { font-size: 22px; font-weight: 700; color: var(--verde); margin-bottom: 6px; }
+  .ganador-banner .error-texto { font-size: 15px; color: #1a1a1a; font-style: italic; margin-bottom: 8px; }
+  .participante-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--gris-claro); font-size: 14px; }
+  .participante-row:last-child { border-bottom: none; }
+  .ejercicio-box { background: var(--azul-claro); border-left: 4px solid var(--azul); border-radius: 0 var(--radio) var(--radio) 0; padding: 14px 16px; font-size: 15px; color: var(--texto); line-height: 1.6; white-space: pre-wrap; }
+  .count-num { font-size: 28px; font-weight: 700; color: var(--azul); text-align: center; }
+  .count-label { font-size: 12px; color: var(--texto-sec); text-align: center; }
+  .step-row { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
+  .step-num { width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: var(--azul); color: white; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .step-text { font-size: 14px; color: var(--texto-sec); line-height: 1.5; padding-top: 3px; }
+  .separador { height: 1px; background: var(--gris-borde); }
+  .empty-state { text-align: center; padding: 20px; color: var(--texto-sec); font-size: 14px; }
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1a1a1a; color: white; padding: 10px 18px; border-radius: 20px; font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; z-index: 9999; }
+  #toast.show { opacity: 1; }
+  #loading { position: fixed; inset: 0; background: rgba(255,255,255,0.85); display: flex; align-items: center; justify-content: center; z-index: 9998; flex-direction: column; gap: 12px; }
+  #loading p { font-size: 14px; color: var(--texto-sec); }
+  .spinner { width: 32px; height: 32px; border: 3px solid var(--gris-borde); border-top-color: var(--azul); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div id="toast"></div>
+<div id="loading"><div class="spinner"></div><p>Conectando...</p></div>
+
+<!-- INICIO -->
+<div id="s-inicio" class="screen">
+  <div class="header"><div><h1>Error en juego</h1><div class="sub">Herramienta para el aula de matematica</div></div></div>
+  <div class="body">
+    <div class="card" style="text-align:center; padding: 28px 16px;">
+      <div style="font-size: 48px; margin-bottom: 12px;">&#9881;</div>
+      <p style="font-size: 18px; font-weight: 600; margin-bottom: 6px;">Bienvenido</p>
+      <p style="font-size: 14px; color: var(--texto-sec); line-height: 1.6;">Donde equivocarse bien es la clave para aprender</p>
+    </div>
+    <button class="btn btn-primary" onclick="irA('s-alumno-login')">Soy alumno</button>
+    <button class="btn btn-secondary" onclick="irA('s-profe-login')">Soy docente</button>
+    <div class="card">
+      <div class="card-title">Como funciona</div>
+      <div class="step-row"><div class="step-num">1</div><div class="step-text">El docente carga un ejercicio y abre la sala</div></div>
+      <div class="step-row"><div class="step-num">2</div><div class="step-text">Los alumnos se unen con el codigo y envian el error mas interesante</div></div>
+      <div class="step-row"><div class="step-num">3</div><div class="step-text">La clase vota el mejor error y lo analiza en conjunto</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ALUMNO LOGIN -->
+<div id="s-alumno-login" class="screen">
+  <div class="header"><div><h1>Unirse a la sala</h1></div><button class="btn-ghost btn" style="width:auto;padding:6px 12px;font-size:13px;" onclick="irA('s-inicio')">Volver</button></div>
+  <div class="body">
+    <div class="card"><div class="card-title">Codigo de sala</div><input type="text" id="a-codigo" placeholder="Ej: 4821" maxlength="6" style="font-size:28px;text-align:center;letter-spacing:8px;font-weight:700;"></div>
+    <div class="card"><div class="card-title">Tu nombre</div><input type="text" id="a-nombre" placeholder="Como te llamas?" maxlength="25"></div>
+    <button class="btn btn-primary" onclick="alumnoEntrar()">Entrar a la sala</button>
+  </div>
+</div>
+
+<!-- ALUMNO ESPERA -->
+<div id="s-alumno-espera" class="screen">
+  <div class="header"><div><h1>Sala activa</h1></div><span class="header-badge" id="a-badge-espera">—</span></div>
+  <div class="body">
+    <div class="card" style="text-align:center;">
+      <div class="espera-icon">&#9203;</div>
+      <p style="font-weight:600;margin-bottom:6px;">Esperando al docente...</p>
+      <p style="font-size:14px;color:var(--texto-sec);">Cuando publique el ejercicio, aparecera aqui automaticamente.</p>
+    </div>
+    <div class="card"><div class="estado-row"><span>Participantes en sala</span><span class="badge badge-azul" id="a-count-espera">0</span></div></div>
+    <button class="btn btn-ghost" onclick="alumnoSalir()">Salir de la sala</button>
+  </div>
+</div>
+
+<!-- ALUMNO RESPONDER -->
+<div id="s-alumno-responder" class="screen">
+  <div class="header"><div><h1>Tu turno</h1></div><span class="header-badge" id="a-badge-resp">—</span></div>
+  <div class="body">
+    <div class="card"><div class="card-title">Ejercicio</div><div class="ejercicio-box" id="a-ejercicio-texto">—</div></div>
+    <div class="card">
+      <div class="card-title">Tu error</div>
+      <p style="font-size:13px;color:var(--texto-sec);margin-bottom:10px;">Inventa el error mas interesante que alguien podria cometer y explica por que lo cometeria.</p>
+      <textarea id="a-respuesta" rows="4" placeholder="Ej: Alguien podria confundir el perimetro con el area porque..."></textarea>
+    </div>
+    <button class="btn btn-primary" id="a-btn-enviar" onclick="alumnoEnviar()">Enviar mi error</button>
+  </div>
+</div>
+
+<!-- ALUMNO ENVIADO -->
+<div id="s-alumno-enviado" class="screen">
+  <div class="header"><div><h1>Respuesta enviada</h1></div><span class="header-badge" id="a-badge-env">—</span></div>
+  <div class="body">
+    <div class="card" style="text-align:center;padding:24px;">
+      <div style="font-size:40px;margin-bottom:12px;">&#10003;</div>
+      <p style="font-weight:600;margin-bottom:6px;">Tu error fue enviado</p>
+      <p style="font-size:14px;color:var(--texto-sec);">Esperando que el docente abra la votacion...</p>
+    </div>
+    <div class="card"><div class="card-title">Lo que enviaste</div><p style="font-size:14px;font-style:italic;color:var(--texto-sec);" id="a-mi-respuesta-txt">—</p></div>
+  </div>
+</div>
+
+<!-- ALUMNO VOTAR -->
+<div id="s-alumno-votar" class="screen">
+  <div class="header"><div><h1>Votacion</h1></div><span class="header-badge" id="a-badge-vot">—</span></div>
+  <div class="body">
+    <div class="card">
+      <div class="card-title">Elegi el error mas interesante</div>
+      <p style="font-size:13px;color:var(--texto-sec);margin-bottom:12px;">No el mas gracioso: el que mejor muestra algo sobre el contenido matematico.</p>
+      <div id="a-lista-votar"></div>
+    </div>
+    <button class="btn btn-primary" id="a-btn-votar" onclick="alumnoVotar()">Confirmar voto</button>
+  </div>
+</div>
+
+<!-- ALUMNO GANADOR -->
+<div id="s-alumno-ganador" class="screen">
+  <div class="header"><div><h1>Resultado</h1></div></div>
+  <div class="body">
+    <div class="ganador-banner"><div class="titulo">Error ganador</div><div class="nombre" id="a-gan-nombre">—</div><div class="error-texto" id="a-gan-texto">—</div></div>
+    <div class="card"><div class="card-title">Para reflexionar</div><p style="font-size:14px;color:var(--texto-sec);line-height:1.6;" id="a-reflexion-txt">—</p></div>
+  </div>
+</div>
+
+<!-- PROFE LOGIN -->
+<div id="s-profe-login" class="screen">
+  <div class="header"><div><h1>Panel del docente</h1></div><button class="btn-ghost btn" style="width:auto;padding:6px 12px;font-size:13px;" onclick="irA('s-inicio')">Volver</button></div>
+  <div class="body">
+    <div class="card"><div class="card-title">Contrasena docente</div><input type="text" id="p-pass" placeholder="Ingresa la contrasena" maxlength="20"><p style="font-size:12px;color:var(--texto-sec);margin-top:6px;">Demo: escribi cualquier cosa</p></div>
+    <button class="btn btn-primary" onclick="profeEntrar()">Entrar como docente</button>
+  </div>
+</div>
+
+<!-- PROFE PANEL -->
+<div id="s-profe-panel" class="screen">
+  <div class="header"><div><h1>Panel docente</h1><div class="sub" id="p-estado-label">Sala cerrada</div></div><span class="header-badge" id="p-sala-badge">—</span></div>
+  <div class="body">
+    <div class="tabs">
+      <button class="tab active" onclick="profeTab('t-sala',0)">Sala</button>
+      <button class="tab" onclick="profeTab('t-ejercicio',1)">Ejercicio</button>
+      <button class="tab" onclick="profeTab('t-respuestas',2)">Respuestas</button>
+      <button class="tab" onclick="profeTab('t-resultado',3)">Resultado</button>
+    </div>
+
+    <div id="t-sala" class="tab-content active">
+      <div class="card" style="text-align:center;">
+        <div class="card-title">Codigo de sala</div>
+        <div class="code-display" id="p-codigo">—</div>
+        <p style="font-size:12px;color:var(--texto-sec);">Mostralo en el proyector para que los alumnos se unan</p>
+      </div>
+      <div class="card">
+        <div class="estado-row"><span>Estado</span><span id="p-estado-badge" class="badge badge-gris">Cerrada</span></div>
+        <div class="separador" style="margin:10px 0;"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;">
+          <div><div class="count-num" id="p-count-alumnos">0</div><div class="count-label">Alumnos</div></div>
+          <div><div class="count-num" id="p-count-respuestas">0</div><div class="count-label">Respuestas</div></div>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="p-btn-abrir" onclick="profeAbrirSala()">Abrir sala</button>
+      <button class="btn btn-ghost" onclick="profeCerrarSesion()">Cerrar sesion</button>
+    </div>
+
+    <div id="t-ejercicio" class="tab-content">
+      <div class="card"><div class="card-title">Enunciado del ejercicio</div><textarea id="p-ejercicio" rows="5" placeholder="Ej: Calcula el area de un rectangulo de 4 cm de base y 3 cm de alto."></textarea></div>
+      <div class="card"><div class="card-title">Reflexion para el cierre (opcional)</div><textarea id="p-reflexion" rows="3" placeholder="Ej: ¿Que errores son mas frecuentes con areas y perimetros?"></textarea></div>
+      <button class="btn btn-primary" id="p-btn-publicar" onclick="profePublicarEjercicio()" disabled>Publicar ejercicio</button>
+      <p style="font-size:12px;color:var(--texto-sec);text-align:center;">Abre la sala primero para poder publicar</p>
+    </div>
+
+    <div id="t-respuestas" class="tab-content">
+      <div class="card"><div class="estado-row"><span>Respuestas recibidas</span><span class="badge badge-azul" id="p-count-resp-badge">0</span></div></div>
+      <div id="p-lista-respuestas"><div class="empty-state">Aun no hay respuestas</div></div>
+      <button class="btn btn-primary" id="p-btn-votacion" onclick="profeAbrirVotacion()" disabled>Abrir votacion</button>
+    </div>
+
+    <div id="t-resultado" class="tab-content">
+      <div id="p-resultado-vacio" class="empty-state">La votacion aun no cerro</div>
+      <div id="p-resultado-content" style="display:none;flex-direction:column;gap:14px;">
+        <div class="ganador-banner"><div class="titulo">Error ganador</div><div class="nombre" id="p-gan-nombre">—</div><div class="error-texto" id="p-gan-texto">—</div></div>
+        <div id="p-ranking-lista"></div>
+        <button class="btn btn-primary" onclick="profeMostrarResultado()">Mostrar resultado a alumnos</button>
+        <button class="btn btn-ghost" onclick="profeNuevaRonda()">Nueva ronda</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, get, onValue, push, update, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAORunQkom9vjGXkf_JwnCiVGvz6GVa-XE",
+  authDomain: "error-en-el-aula.firebaseapp.com",
+  databaseURL: "https://error-en-el-aula-default-rtdb.firebaseio.com",
+  projectId: "error-en-el-aula",
+  storageBucket: "error-en-el-aula.firebasestorage.app",
+  messagingSenderId: "348227894669",
+  appId: "1:348227894669:web:04b2bc2f37c7ac633611c4"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+let SALA_ID = null;
+let MI_NOMBRE = '';
+let MI_RESPUESTA_KEY = null;
+let MI_VOTO = null;
+let YA_VOTE = false;
+let unsubs = [];
+
+function ocultarLoading() { document.getElementById('loading').style.display = 'none'; }
+
+function irA(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+window.irA = irA;
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+function setBadges(nombre) {
+  ['a-badge-espera','a-badge-resp','a-badge-env','a-badge-vot'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = nombre;
+  });
+}
+
+function salaRef(path) { return ref(db, `salas/${SALA_ID}/${path}`); }
+
+function escucharSala() {
+  unsubs.forEach(u => u());
+  unsubs = [];
+
+  const uEstado = onValue(salaRef('estado'), snap => {
+    const d = snap.val();
+    if (!d) return;
+    const curScreen = document.querySelector('.screen.active')?.id;
+
+    if (d.abierta && curScreen === 's-alumno-espera') {
+      document.getElementById('p-estado-label') && (document.getElementById('p-estado-label').textContent = 'Sala abierta');
+    }
+    if (d.ejercicio && curScreen === 's-alumno-espera') {
+      document.getElementById('a-ejercicio-texto').textContent = d.ejercicio;
+      irA('s-alumno-responder');
+    }
+    if (d.votacionAbierta && (curScreen === 's-alumno-enviado' || curScreen === 's-alumno-espera') && !YA_VOTE) {
+      cargarVotacion();
+    }
+    if (d.resultadoVisible && curScreen !== 's-alumno-ganador' && MI_NOMBRE) {
+      mostrarResultadoAlumno(d);
+    }
+  });
+  unsubs.push(uEstado);
+
+  const uAlumnos = onValue(salaRef('alumnos'), snap => {
+    const count = snap.val() ? Object.keys(snap.val()).length : 0;
+    document.getElementById('a-count-espera').textContent = count;
+    document.getElementById('p-count-alumnos').textContent = count;
+  });
+  unsubs.push(uAlumnos);
+
+  const uResp = onValue(salaRef('respuestas'), snap => {
+    const data = snap.val() || {};
+    const lista = Object.values(data);
+    document.getElementById('p-count-respuestas').textContent = lista.length;
+    document.getElementById('p-count-resp-badge').textContent = lista.length;
+    document.getElementById('p-btn-votacion').disabled = lista.length < 2;
+    renderRespuestasProfe(lista);
+    renderRanking(lista);
+  });
+  unsubs.push(uResp);
+}
+
+async function cargarVotacion() {
+  const snap = await get(salaRef('respuestas'));
+  const data = snap.val() || {};
+  const lista = Object.entries(data).map(([k, v]) => ({ key: k, ...v }));
+  const div = document.getElementById('a-lista-votar');
+  MI_VOTO = null;
+  div.innerHTML = lista.map((r, i) => {
+    const esMio = r.nombre === MI_NOMBRE;
+    return `<div class="respuesta-item${esMio ? '" style="opacity:0.4;pointer-events:none;' : '"'} id="vota-${r.key}" onclick="selVoto('${r.key}')">
+      <div class="respuesta-texto">${r.texto}</div>
+      ${esMio ? '<div class="respuesta-votos"><span class="badge badge-gris">Tu respuesta</span></div>' : ''}
+    </div>`;
+  }).join('');
+  irA('s-alumno-votar');
+}
+window.selVoto = function(key) {
+  document.querySelectorAll('[id^="vota-"]').forEach(el => el.classList.remove('selected'));
+  const el = document.getElementById('vota-' + key);
+  if (el) el.classList.add('selected');
+  MI_VOTO = key;
+};
+
+function renderRespuestasProfe(lista) {
+  const div = document.getElementById('p-lista-respuestas');
+  if (!lista.length) { div.innerHTML = '<div class="empty-state">Aun no hay respuestas</div>'; return; }
+  div.innerHTML = lista.map(r =>
+    `<div class="respuesta-item"><div class="respuesta-texto">${r.texto}</div><div class="respuesta-votos"><span class="badge badge-gris">${r.nombre}</span></div></div>`
+  ).join('');
+}
+
+function renderRanking(lista) {
+  const snap_votos = get(salaRef('votos')).then(snap => {
+    const votos = snap.val() || {};
+    const total = Object.values(votos).reduce((a, b) => a + b, 0) || 1;
+    const conVotos = lista.map(r => ({ ...r, votos: votos[r.key || ''] || 0 })).sort((a, b) => b.votos - a.votos);
+    if (!conVotos.length) return;
+    const ganador = conVotos[0];
+    document.getElementById('p-gan-nombre').textContent = ganador.nombre;
+    document.getElementById('p-gan-texto').textContent = '"' + ganador.texto + '"';
+    document.getElementById('p-resultado-vacio').style.display = 'none';
+    document.getElementById('p-resultado-content').style.display = 'flex';
+    document.getElementById('p-ranking-lista').innerHTML = conVotos.map(r =>
+      `<div class="respuesta-item ${r === ganador ? 'ganadora' : ''}">
+        <div class="respuesta-texto">${r.texto}</div>
+        <div class="respuesta-votos">
+          <span>${r.nombre}</span>
+          <div class="voto-bar"><div class="voto-fill" style="width:${Math.round(r.votos/total*100)}%"></div></div>
+          <span>${r.votos} voto${r.votos !== 1 ? 's' : ''}</span>
+        </div>
+      </div>`
+    ).join('');
+  });
+}
+
+function mostrarResultadoAlumno(d) {
+  document.getElementById('a-gan-nombre').textContent = d.ganadorNombre || '—';
+  document.getElementById('a-gan-texto').textContent = '"' + (d.ganadorTexto || '') + '"';
+  document.getElementById('a-reflexion-txt').textContent = d.reflexion || '¿Por que es un error interesante?';
+  irA('s-alumno-ganador');
+}
+
+window.alumnoEntrar = async function() {
+  const codigo = document.getElementById('a-codigo').value.trim().toUpperCase();
+  const nombre = document.getElementById('a-nombre').value.trim();
+  if (!nombre) { toast('Ingresa tu nombre'); return; }
+  if (!codigo) { toast('Ingresa el codigo de sala'); return; }
+
+  const snap = await get(ref(db, `salas/${codigo}/estado`));
+  if (!snap.exists() || !snap.val().abierta) { toast('Codigo incorrecto o sala no abierta'); return; }
+
+  const alumnosSnap = await get(ref(db, `salas/${codigo}/alumnos`));
+  const alumnos = alumnosSnap.val() || {};
+  const existe = Object.values(alumnos).find(a => a.toLowerCase() === nombre.toLowerCase());
+  if (existe) { toast('Ese nombre ya esta en uso'); return; }
+
+  SALA_ID = codigo;
+  MI_NOMBRE = nombre;
+  setBadges(nombre);
+
+  await push(ref(db, `salas/${SALA_ID}/alumnos`), nombre);
+  escucharSala();
+
+  const estadoSnap = await get(salaRef('estado'));
+  const estado = estadoSnap.val() || {};
+  if (estado.ejercicio) {
+    document.getElementById('a-ejercicio-texto').textContent = estado.ejercicio;
+    irA('s-alumno-responder');
+  } else {
+    irA('s-alumno-espera');
+  }
+};
+
+window.alumnoSalir = async function() {
+  if (SALA_ID && MI_NOMBRE) {
+    const snap = await get(salaRef('alumnos'));
+    const alumnos = snap.val() || {};
+    const key = Object.entries(alumnos).find(([k, v]) => v === MI_NOMBRE)?.[0];
+    if (key) await remove(ref(db, `salas/${SALA_ID}/alumnos/${key}`));
+  }
+  unsubs.forEach(u => u()); unsubs = [];
+  SALA_ID = null; MI_NOMBRE = ''; MI_RESPUESTA_KEY = null; YA_VOTE = false;
+  irA('s-inicio');
+};
+
+window.alumnoEnviar = async function() {
+  const resp = document.getElementById('a-respuesta').value.trim();
+  if (!resp) { toast('Escribe tu error antes de enviar'); return; }
+  document.getElementById('a-btn-enviar').disabled = true;
+  const newRef = await push(salaRef('respuestas'), { nombre: MI_NOMBRE, texto: resp });
+  MI_RESPUESTA_KEY = newRef.key;
+  document.getElementById('a-mi-respuesta-txt').textContent = resp;
+  toast('Error enviado');
+  const snap = await get(salaRef('estado'));
+  if (snap.val()?.votacionAbierta && !YA_VOTE) { cargarVotacion(); } else { irA('s-alumno-enviado'); }
+};
+
+window.alumnoVotar = async function() {
+  if (!MI_VOTO) { toast('Selecciona un error primero'); return; }
+  YA_VOTE = true;
+  const vSnap = await get(salaRef(`votos/${MI_VOTO}`));
+  const actual = vSnap.val() || 0;
+  await set(salaRef(`votos/${MI_VOTO}`), actual + 1);
+  toast('Voto registrado');
+  irA('s-alumno-enviado');
+};
+
+window.profeEntrar = function() {
+  irA('s-profe-panel');
+};
+
+window.profeCerrarSesion = function() {
+  unsubs.forEach(u => u()); unsubs = [];
+  SALA_ID = null;
+  irA('s-inicio');
+};
+
+window.profeAbrirSala = async function() {
+  const codigo = String(Math.floor(1000 + Math.random() * 9000));
+  SALA_ID = codigo;
+  await set(ref(db, `salas/${SALA_ID}`), {
+    estado: { abierta: true, ejercicio: null, votacionAbierta: false, resultadoVisible: false, reflexion: '' }
+  });
+  document.getElementById('p-codigo').textContent = codigo;
+  document.getElementById('p-sala-badge').textContent = 'Sala ' + codigo;
+  document.getElementById('p-estado-badge').textContent = 'Abierta';
+  document.getElementById('p-estado-badge').className = 'badge badge-verde';
+  document.getElementById('p-estado-label').textContent = 'Sala abierta — Codigo: ' + codigo;
+  document.getElementById('p-btn-abrir').textContent = 'Sala abierta';
+  document.getElementById('p-btn-abrir').disabled = true;
+  document.getElementById('p-btn-publicar').disabled = false;
+  escucharSala();
+  toast('Sala abierta. Codigo: ' + codigo);
+};
+
+window.profePublicarEjercicio = async function() {
+  const ej = document.getElementById('p-ejercicio').value.trim();
+  if (!ej) { toast('Escribe el ejercicio primero'); return; }
+  const ref2 = document.getElementById('p-reflexion').value.trim() || '¿Por que es un error interesante? ¿Alguien lo cometio de verdad?';
+  await update(salaRef('estado'), { ejercicio: ej, reflexion: ref2 });
+  document.getElementById('p-btn-publicar').textContent = 'Ejercicio publicado';
+  document.getElementById('p-btn-publicar').disabled = true;
+  toast('Ejercicio publicado. Los alumnos pueden responder.');
+};
+
+window.profeAbrirVotacion = async function() {
+  await update(salaRef('estado'), { votacionAbierta: true });
+  toast('Votacion abierta.');
+};
+
+window.profeMostrarResultado = async function() {
+  const [snapR, snapV] = await Promise.all([get(salaRef('respuestas')), get(salaRef('votos'))]);
+  const respuestas = Object.entries(snapR.val() || {}).map(([k, v]) => ({ key: k, ...v }));
+  const votos = snapV.val() || {};
+  const conVotos = respuestas.map(r => ({ ...r, votos: votos[r.key] || 0 })).sort((a, b) => b.votos - a.votos);
+  if (!conVotos.length) { toast('No hay respuestas aun'); return; }
+  const ganador = conVotos[0];
+  const reflexion = document.getElementById('p-reflexion').value.trim() || '¿Por que es un error interesante?';
+  await update(salaRef('estado'), {
+    resultadoVisible: true,
+    ganadorNombre: ganador.nombre,
+    ganadorTexto: ganador.texto,
+    reflexion
+  });
+  toast('Resultado mostrado a todos.');
+};
+
+window.profeNuevaRonda = async function() {
+  await set(ref(db, `salas/${SALA_ID}/respuestas`), null);
+  await set(ref(db, `salas/${SALA_ID}/votos`), null);
+  await update(salaRef('estado'), { ejercicio: null, votacionAbierta: false, resultadoVisible: false, ganadorNombre: null, ganadorTexto: null });
+  document.getElementById('p-ejercicio').value = '';
+  document.getElementById('p-reflexion').value = '';
+  document.getElementById('p-btn-publicar').textContent = 'Publicar ejercicio';
+  document.getElementById('p-btn-publicar').disabled = false;
+  document.getElementById('p-btn-votacion').disabled = true;
+  document.getElementById('p-resultado-vacio').style.display = 'block';
+  document.getElementById('p-resultado-content').style.display = 'none';
+  profeTab('t-ejercicio', 1);
+  toast('Nueva ronda iniciada.');
+};
+
+window.profeTab = function(id, idx) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.tab')[idx].classList.add('active');
+};
+
+document.getElementById('a-codigo').addEventListener('input', function() { this.value = this.value.toUpperCase(); });
+
+ocultarLoading();
+</script>
+</body>
+</html>
